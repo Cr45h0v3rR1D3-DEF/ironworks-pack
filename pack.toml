@@ -1,12 +1,12 @@
 name = "Ironworks"
 author = "Dade"
-version = "1.0.0"
+version = "1.0.1"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "e86f74d817e0331181d3c3d4c2de5a02d7c08562d717631e3433e887cccb3d08"
+hash = "5c596d28b8de598f471b673170fead5e4bae0bbb9d92941113deec425ad3fbf7"
 
 [versions]
 minecraft = "1.21.1"
