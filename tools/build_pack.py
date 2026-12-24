@@ -3,13 +3,21 @@
 Usage: python tools/build_pack.py <path to ironworks jar> <pack version>
 
 Writes pack.toml, index.toml, mods/fabric-api.pw.toml and copies the
-Ironworks jar into mods/. Friends' launchers read pack.toml through
-packwiz-installer and download whatever changed.
+Ironworks jar into mods/, stamped with the pack version.
+
+Stamp: the copy in mods/ gets an extra file ironworks/build.properties with
+pack_version=<version>. The mod's self-updater reads it to know which pack
+version it is; jars without it (straight from build.ps1) never auto-update.
+The stamp is added before hashing, so index.toml has the stamped jar's hash.
+
+Plain-launcher friends: the mod checks pack.toml at startup and downloads
+mods/ironworks.jar itself. Prism friends: packwiz-installer does the same.
 """
 import hashlib
+import io
 import pathlib
-import shutil
 import sys
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MINECRAFT = "1.21.1"
@@ -36,6 +44,36 @@ def sha(path, algo):
     return h.hexdigest()
 
 
+STAMP = "ironworks/build.properties"
+# Fixed timestamp so the same jar + version always gives the same bytes (and hash).
+STAMP_TIME = (2020, 1, 1, 0, 0, 0)
+
+
+def stamp_jar(src, dst, version):
+    """Copy the jar (src = its bytes) entry by entry, contents unchanged, and add the version stamp."""
+    with zipfile.ZipFile(io.BytesIO(src)) as zin:
+        names = zin.namelist()
+        if "fabric.mod.json" not in names:
+            sys.exit("that jar is not a Fabric mod (no fabric.mod.json)")
+        if not any(n.startswith("META-INF/jars/fabric-api") for n in names):
+            print("warning: this jar has no Fabric API inside; plain-launcher friends need it")
+        with zipfile.ZipFile(dst, "w") as zout:
+            for info in zin.infolist():
+                if info.filename == STAMP:
+                    continue
+                zout.writestr(info, zin.read(info.filename), compress_type=info.compress_type)
+            stamp = zipfile.ZipInfo(STAMP, STAMP_TIME)
+            stamp.compress_type = zipfile.ZIP_DEFLATED
+            zout.writestr(stamp, f"pack_version={version}\n")
+    with zipfile.ZipFile(dst) as check:
+        bad = check.testzip()
+        if bad:
+            sys.exit(f"stamped jar is broken at {bad}")
+        got = check.read(STAMP).decode()
+        if got.strip() != f"pack_version={version}":
+            sys.exit(f"stamp did not stick: {got!r}")
+
+
 def write(rel, text):
     p = ROOT / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -44,13 +82,14 @@ def write(rel, text):
 
 
 def main():
-    jar = pathlib.Path(sys.argv[1])
+    # Read first: the source may be the old mods/ironworks.jar, which is deleted below.
+    jar_bytes = pathlib.Path(sys.argv[1]).read_bytes()
     version = sys.argv[2]
     mods = ROOT / "mods"
     mods.mkdir(exist_ok=True)
     for old in mods.glob("ironworks*.jar"):
         old.unlink()
-    shutil.copyfile(jar, mods / "ironworks.jar")
+    stamp_jar(jar_bytes, mods / "ironworks.jar", version)
 
     FABRIC_API["sha1"] = sha(LOCAL_FABRIC_API, "sha1")
     write("mods/fabric-api.pw.toml", f'''name = "{FABRIC_API['name']}"
@@ -95,7 +134,7 @@ hash = "{sha(ROOT / 'index.toml', 'sha256')}"
 minecraft = "{MINECRAFT}"
 fabric = "{FABRIC}"
 ''')
-    print(f"pack {version}: ironworks.jar {sha(mods / 'ironworks.jar', 'sha256')[:12]}")
+    print(f"pack {version}: ironworks.jar stamped {version}, sha256 {sha(mods / 'ironworks.jar', 'sha256')[:12]}")
 
 
 if __name__ == "__main__":

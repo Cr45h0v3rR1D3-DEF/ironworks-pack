@@ -1,7 +1,8 @@
 # Sends the current Ironworks build to everyone who plays the pack.
 # Usage:  .\publish.ps1 "what changed"            (uses ironworks\build\libs)
 #         .\publish.ps1 "what changed" -Jar C:\path\to\ironworks-1.0.0.jar
-# Friends get it the next time they press Play.
+# build_pack.py stamps the new pack version into the published jar; friends' games see the newer
+# version at startup, download it themselves and finish on the next restart.
 param(
     [Parameter(Mandatory = $true)][string]$Note,
     [string]$Jar = "C:\Users\dadef\MCreatorWorkspaces\ironworks\build\libs\ironworks-1.0.0.jar"
@@ -30,7 +31,7 @@ git -C $pack commit -q -m "Pack $next`: $Note"
 $remote = git -C $pack remote
 if ($remote) {
     git -C $pack push -q
-    Write-Host "Published pack $next. Friends get it next time they press Play (GitHub can take ~5 min to show it)."
+    Write-Host "Published pack $next. Friends get it the next time they start Minecraft, then restart (GitHub can take ~5 min to show it)."
 } else {
     Write-Host "Pack $next saved locally (no online copy set up yet)."
 }
