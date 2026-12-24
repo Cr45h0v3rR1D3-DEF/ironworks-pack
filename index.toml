@@ -1,0 +1,10 @@
+hash-format = "sha256"
+
+[[files]]
+file = "mods/fabric-api.pw.toml"
+hash = "37ca5e6e0c1ec274226fa0a08b48daa172620b649988895831f6569d8a392114"
+metafile = true
+
+[[files]]
+file = "mods/ironworks.jar"
+hash = "7211b69c15cf4482e36275b4c3d536428baf6ce5efb6b72709b7e8d894676662"
